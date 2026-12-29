@@ -7,8 +7,20 @@ android {
         applicationId 'com.chibuike.duskcircuit'
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode((System.getenv('BUILD_NUMBER') ?: '1').toInteger())
+        versionName "1.1.${System.getenv('BUILD_NUMBER') ?: '1'}"
+    }
+    // One permanent key lets new versions install over old ones. It comes from repository secrets.
+    if (System.getenv('KEYSTORE_FILE')) {
+        signingConfigs {
+            stable {
+                storeFile file(System.getenv('KEYSTORE_FILE'))
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias 'dusk'
+                keyPassword System.getenv('KEYSTORE_PASSWORD')
+            }
+        }
+        buildTypes { debug { signingConfig signingConfigs.stable } }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

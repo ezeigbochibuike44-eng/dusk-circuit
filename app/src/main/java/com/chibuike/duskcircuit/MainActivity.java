@@ -1,6 +1,8 @@
 package com.chibuike.duskcircuit;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
@@ -8,6 +10,10 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import org.json.JSONObject;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 /** Full-screen landscape shell around the game in assets/index.html. */
 public class MainActivity extends Activity {
@@ -30,6 +36,27 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/index.html");
     }
 
+    private static final String REPO = "ezeigbochibuike44-eng/dusk-circuit";
+
+    /** Tells the game when GitHub has a newer release. Silent when offline. */
+    private void checkForUpdate() {
+        new Thread(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL("https://api.github.com/repos/" + REPO + "/releases/latest").openConnection();
+                c.setConnectTimeout(5000);
+                c.setReadTimeout(5000);
+                StringBuilder body = new StringBuilder();
+                try (BufferedReader in = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) {
+                    for (String line; (line = in.readLine()) != null; ) body.append(line);
+                }
+                String tag = new JSONObject(body.toString()).getString("tag_name");
+                int latest = Integer.parseInt(tag.substring(tag.lastIndexOf('.') + 1));
+                int mine = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+                if (latest > mine) web.post(() -> web.evaluateJavascript("window.onNet&&onNet('update','')", null));
+            } catch (Exception ignored) { }
+        }).start();
+    }
+
     /** Methods the game can call. */
     private class Net {
         @JavascriptInterface public void host() { link.host(); }
@@ -37,6 +64,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void find() { link.find(); }
         @JavascriptInterface public void send(String line) { link.send(line); }
         @JavascriptInterface public void close() { link.close(); }
+        @JavascriptInterface public void checkUpdate() { checkForUpdate(); }
+        @JavascriptInterface public void openUpdate() {
+            runOnUiThread(() -> startActivity(new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://github.com/" + REPO + "/releases/latest/download/DuskCircuit.apk"))));
+        }
         @JavascriptInterface public void exit() { runOnUiThread(MainActivity.this::finish); }
     }
 
